@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getYears } from "@/lib/immich";
+import { getOnThisDay, getYears } from "@/lib/immich";
+import { OnThisDayStrip } from "@/components/OnThisDay";
 import { AdminLinks } from "@/components/AdminLinks";
 import { InstallPrompt } from "@/components/InstallPrompt";
 import { WhatsNewStrip } from "@/components/WhatsNew";
@@ -45,6 +46,10 @@ export default async function Home() {
       </div>
 
       <WhatsNewStrip />
+
+      <Suspense fallback={null}>
+        <TodayStrip />
+      </Suspense>
 
       <nav
         aria-label="בחירת סוג מדיה"
@@ -104,4 +109,10 @@ export default async function Home() {
       <InstallPrompt />
     </main>
   );
+}
+
+/** "היום לפני…": photos from today's date in earlier years (hidden on days with none). */
+async function TodayStrip() {
+  const days = await getOnThisDay().catch(() => []);
+  return <OnThisDayStrip days={days} />;
 }

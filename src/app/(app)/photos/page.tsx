@@ -1,20 +1,24 @@
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
-import { getPeople, getUnnamedPeople, getYears, type PersonSummary, type YearSummary } from "@/lib/immich";
+import { getOnThisDay, getPeople, getUnnamedPeople, getYears, type OnThisDay, type PersonSummary, type YearSummary } from "@/lib/immich";
+import { OnThisDayRow } from "@/components/OnThisDay";
 import { PeopleRow } from "./PeopleRow";
 import { NewInYear } from "@/components/WhatsNew";
 
 export const metadata = { title: "תמונות – המדיה של המשפחה" };
+export const revalidate = 600; // "היום לפני…" changes at midnight
 
 export default async function PhotosPage() {
   let years: YearSummary[] | null = null;
   let people: PersonSummary[] = [];
   let unnamed: string[] = [];
+  let onThisDay: OnThisDay[] = [];
   try {
-    [years, people, unnamed] = await Promise.all([
+    [years, people, unnamed, onThisDay] = await Promise.all([
       getYears(),
       getPeople().catch(() => []),
       getUnnamedPeople().catch(() => []),
+      getOnThisDay().catch(() => []),
     ]);
   } catch {
     years = null;
@@ -42,6 +46,7 @@ export default async function PhotosPage() {
         </p>
       ) : (
         <>
+        <OnThisDayRow days={onThisDay} />
         {people.length > 0 && <PeopleRow people={people} />}
         {unnamed.length > 0 && (
           <Link

@@ -412,3 +412,46 @@ export async function getPersonSamplePhotos(personId: string, count = 6): Promis
   });
   return res.assets.items.filter(visible).slice(0, count).map((a) => a.id);
 }
+
+// ---- "היום לפני…": photos taken on today's date in earlier years ----
+
+export type OnThisDay = { date: string; year: string; yearsAgo: number; count: number; coverId: string | null };
+
+/** Today's date in Israel, as YYYY-MM-DD. */
+export function todayInIsrael() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+}
+
+/** One entry per earlier year that has photos taken on today's day and month, most recent first. */
+export async function getOnThisDay(): Promise<OnThisDay[]> {
+  const today = todayInIsrael();
+  const thisYear = Number(today.slice(0, 4));
+  const monthDay = today.slice(4, 10); // "-11-30"
+  const byYear = new Map<string, CatalogPhoto[]>();
+  for (const p of await getCatalog()) {
+    if (!p.t || p.t.slice(4, 10) !== monthDay) continue;
+    const year = p.t.slice(0, 4);
+    if (Number(year) >= thisYear) continue;
+    const list = byYear.get(year);
+    if (list) list.push(p);
+    else byYear.set(year, [p]);
+  }
+  return [...byYear.entries()]
+    .map(([year, list]) => ({
+      date: `${year}${monthDay}`,
+      year,
+      yearsAgo: thisYear - Number(year),
+      count: list.length,
+      coverId: pickCover(list),
+    }))
+    .sort((a, b) => a.yearsAgo - b.yearsAgo);
+}
+
+/** Every photo taken on one day (YYYY-MM-DD), in the order taken. */
+export async function getDayPhotos(date: string): Promise<Photo[]> {
+  if (!/^(19|20)\d\d-\d\d-\d\d$/.test(date)) return [];
+  return (await getCatalog())
+    .filter((p) => p.t?.startsWith(date))
+    .sort((a, b) => (a.t ?? "").localeCompare(b.t ?? ""))
+    .map(strip);
+}

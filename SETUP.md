@@ -346,3 +346,11 @@ create unique index media_face_suggestions_pending_person_uniq
 - `/api/whats-new` (cached 10 min) returns photos added to Immich in the last 120 days, grouped by minute and year (Immich `createdAt` = when the file was added), and films by the date they were added to a playlist (YouTube `snippet.publishedAt` of the playlist item).
 - Shown as: a strip on the home page ("מאז הביקור הקודם נוספו: …"), a badge on year tiles, and a "חדש" label on new photos and films.
 - Note: a file moved out and back into the photos folder counts as newly added after the rescan.
+
+## 18. "היום לפני…" (on this day)
+
+- Photos page: a row of cards, one per earlier year with photos taken on today's day and month (Israel time),
+  newest year first. Each opens `/photos/day/YYYY-MM-DD` (all that day's photos, oldest first, normal viewer).
+- Home page: a small strip linking to it. On days with no such photos both are hidden.
+- Dates are the same "taken" dates the app uses everywhere (camera EXIF, else the date in the file name).
+- Code: `getOnThisDay`, `getDayPhotos` in `src/lib/immich.ts`; `src/components/OnThisDay.tsx`. Pages revalidate every 10 minutes.
