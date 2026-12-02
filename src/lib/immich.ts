@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { accessHeaders } from "@/lib/access";
 
 // Photos come from the family Immich server (external libraries, one per year).
 // Results are cached for an hour; the admin "refresh" button clears them.
@@ -35,7 +36,7 @@ async function immich<T>(path: string, init?: { method?: string; body?: unknown 
   const { base, key } = config();
   const res = await fetch(`${base}${path}`, {
     method: init?.method ?? "GET",
-    headers: { "x-api-key": key, Accept: "application/json", "Content-Type": "application/json" },
+    headers: { ...accessHeaders(), "x-api-key": key, Accept: "application/json", "Content-Type": "application/json" },
     body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });
@@ -350,7 +351,7 @@ export async function fetchPersonThumbnail(personId: string) {
   if (!UUID.test(personId)) return null;
   const { base, key } = config();
   const res = await fetch(`${base}/api/people/${personId}/thumbnail`, {
-    headers: { "x-api-key": key },
+    headers: { ...accessHeaders(), "x-api-key": key },
     cache: "no-store",
   });
   if (!res.ok || !res.body) return null;
@@ -364,7 +365,7 @@ export async function fetchPhotoImage(id: string, size: "thumbnail" | "preview")
   if (!UUID.test(id)) return null;
   const { base, key } = config();
   const res = await fetch(`${base}/api/assets/${id}/thumbnail?size=${size}`, {
-    headers: { "x-api-key": key },
+    headers: { ...accessHeaders(), "x-api-key": key },
     cache: "no-store",
   });
   if (!res.ok || !res.body) return null;

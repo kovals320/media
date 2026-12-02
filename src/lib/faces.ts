@@ -1,4 +1,5 @@
 import "server-only";
+import { accessHeaders } from "@/lib/access";
 
 // Face tagging. Visitors suggest names for faces; the admin approves them and
 // only then are they written into Immich. Writing needs a second Immich key
@@ -31,7 +32,7 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown })
   if (!cfg) throw new Error("IMMICH_TAG_API_KEY is not set");
   const res = await fetch(`${cfg.base}${path}`, {
     method: init?.method ?? "GET",
-    headers: { "x-api-key": cfg.key, Accept: "application/json", "Content-Type": "application/json" },
+    headers: { ...accessHeaders(), "x-api-key": cfg.key, Accept: "application/json", "Content-Type": "application/json" },
     body: init?.body ? JSON.stringify(init.body) : undefined,
     cache: "no-store",
   });

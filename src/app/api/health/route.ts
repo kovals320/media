@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { accessHeaders } from "@/lib/access";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ async function checkImmich() {
   if (!base || !key) return "missing IMMICH_URL / IMMICH_API_KEY";
   try {
     const res = await fetch(`${base}/api/libraries`, {
-      headers: { "x-api-key": key },
+      headers: { ...accessHeaders(), "x-api-key": key },
       cache: "no-store",
     });
     return res.ok ? "connected" : `status ${res.status}`;
@@ -66,7 +67,7 @@ async function checkTagging() {
   const key = process.env.IMMICH_TAG_API_KEY?.trim().replace(/^["']|["']$/g, "");
   if (!key) return "not set up";
   try {
-    const res = await fetch(`${base}/api/people?size=1`, { headers: { "x-api-key": key }, cache: "no-store" });
+    const res = await fetch(`${base}/api/people?size=1`, { headers: { ...accessHeaders(), "x-api-key": key }, cache: "no-store" });
     // Length only (never the key), to spot a wrong value pasted into Vercel.
     return res.ok ? "connected" : `status ${res.status} (key length ${key.length})`;
   } catch {
