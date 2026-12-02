@@ -354,3 +354,14 @@ create unique index media_face_suggestions_pending_person_uniq
 - Home page: a small strip linking to it. On days with no such photos both are hidden.
 - Dates are the same "taken" dates the app uses everywhere (camera EXIF, else the date in the file name).
 - Code: `getOnThisDay`, `getDayPhotos` in `src/lib/immich.ts`; `src/components/OnThisDay.tsx`. Pages revalidate every 10 minutes.
+
+## 19. Cloudflare Access in front of Immich (photos.dorh.fyi)
+
+- Zero Trust (free plan) → Access controls → Applications → self-hosted app on `photos.dorh.fyi`, two policies:
+  1. `apps`: Service Auth, include Service Token `media-apps` (non-expiring), used by both apps.
+  2. `dor`: Allow, include Emails `dor@kne.org.il` (sign-in with an emailed one-time code).
+- Both apps send the token on every Immich request (`src/lib/access.ts`) from the Vercel variables
+  `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` (set in both projects; without them nothing is sent).
+- Anyone else opening photos.dorh.fyi stops at the Cloudflare sign-in page (team domain `billowing-hat-df70.cloudflareaccess.com`).
+- The Immich phone app can't pass Access from outside: at home use `http://192.168.1.253:2283` as the server address.
+- Done Dec 2, 2026; checked: both apps' health, images, downloads and face crops work; a stranger gets the Cloudflare sign-in.
