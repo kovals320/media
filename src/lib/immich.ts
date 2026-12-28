@@ -59,6 +59,7 @@ type SearchItem = {
   fileModifiedAt?: string | null;
   createdAt?: string | null; // when Immich added it
   originalFileName?: string | null;
+  libraryId?: string | null; // null for photos uploaded through Immich itself
   isTrashed?: boolean;
   isFavorite?: boolean;
   visibility?: string;
@@ -151,19 +152,49 @@ function isValidDate(iso: string) {
   return iso.startsWith(t.toISOString().slice(0, 10)); // rejects e.g. 2026-02-31
 }
 
+/**
+ * Photos uploaded through Immich itself (web "Upload" or the phone app) are not in
+ * a year folder: Immich keeps them in its own storage. They are shown too, each in the
+ * year it was taken. Found by their storage path (".../upload/..." or, with Immich's
+ * storage template, ".../library/..."), keeping only those that belong to no library.
+ */
+export const UPLOADS = "uploads";
+const UPLOAD_PATHS = ["/upload/", "/library/"];
+
+async function searchAll(filter: Record<string, unknown>, withExif: boolean): Promise<SearchItem[]> {
+  const items: SearchItem[] = [];
+  let page: number | null = 1;
+  while (page) {
+    const res: SearchResponse = await immich<SearchResponse>("/api/search/metadata", {
+      method: "POST",
+      body: { ...filter, type: "IMAGE", size: 1000, page, withExif, withPeople: true },
+    });
+    items.push(...res.assets.items);
+    const next: number = res.assets.nextPage ? Number(res.assets.nextPage) : NaN;
+    page = Number.isFinite(next) ? next : null;
+  }
+  return items;
+}
+
+async function folderItems(libraryId: string, withExif: boolean): Promise<SearchItem[]> {
+  if (libraryId !== UPLOADS) return searchAll({ libraryId }, withExif);
+  const byId = new Map<string, SearchItem>();
+  for (const path of UPLOAD_PATHS) {
+    for (const item of await searchAll({ originalPath: path }, withExif)) {
+      if (!item.libraryId) byId.set(item.id, item);
+    }
+  }
+  return [...byId.values()];
+}
+
 // Every photo in one year folder (cached per folder to keep each cache entry small).
 const getFolderData = unstable_cache(
   async (libraryId: string, folder: string): Promise<FolderData> => {
     const useFileName = USE_FILENAME_DATES;
     const photos: CatalogPhoto[] = [];
     const names = new Map<string, string>();
-    let page: number | null = 1;
-    while (page) {
-      const res: SearchResponse = await immich<SearchResponse>("/api/search/metadata", {
-        method: "POST",
-        body: { libraryId, type: "IMAGE", size: 1000, page, withExif: useFileName, withPeople: true },
-      });
-      for (const item of res.assets.items) {
+    {
+      for (const item of await folderItems(libraryId, useFileName)) {
         if (!visible(item)) continue;
         let t = item.localDateTime ?? item.fileCreatedAt ?? null;
         if (useFileName) {
@@ -192,18 +223,20 @@ const getFolderData = unstable_cache(
           ...(item.createdAt ? { a: Math.floor(Date.parse(item.createdAt) / 1000) || undefined } : {}),
         });
       }
-      const next: number = res.assets.nextPage ? Number(res.assets.nextPage) : NaN;
-      page = Number.isFinite(next) ? next : null;
     }
     return { photos, names: [...names.entries()] };
   },
-  ["immich-folder-data-v10"],
+  ["immich-folder-data-v11"],
   { revalidate: HOUR, tags: [IMMICH_CACHE_TAG] },
 );
 
 async function getFolders(): Promise<FolderData[]> {
   const libs = await listYearLibraries();
-  return Promise.all(libs.map((l) => getFolderData(l.id, l.folder)));
+  return Promise.all([
+    ...libs.map((l) => getFolderData(l.id, l.folder)),
+    // Uploaded through Immich: shown in the year each photo was taken.
+    getFolderData(UPLOADS, UPLOADS).catch((): FolderData => ({ photos: [], names: [] })),
+  ]);
 }
 
 async function getCatalog(): Promise<CatalogPhoto[]> {
@@ -220,7 +253,10 @@ export async function getPeopleNames(): Promise<Map<string, string>> {
 /** The year a photo belongs to: the year it was taken, or its folder if it has no date. */
 function photoYear(p: CatalogPhoto) {
   const y = p.t?.slice(0, 4);
-  return y && /^\d{4}$/.test(y) ? y : p.folder;
+  if (y && /^\d{4}$/.test(y)) return y;
+  // An uploaded photo with no date at all: the year it was uploaded.
+  if (p.folder === UPLOADS) return String(new Date((p.a ?? 0) * 1000).getUTCFullYear());
+  return p.folder;
 }
 
 const strip = ({ id, w, h, t, pp, a }: CatalogPhoto): Photo => ({ id, w, h, t, ...(pp ? { pp } : {}), ...(a ? { a } : {}) });
@@ -299,6 +335,7 @@ export async function getFolderMismatches(): Promise<FolderMismatch[]> {
   const catalog = await getCatalog();
   const byFolder = new Map<string, FolderMismatch>();
   for (const p of catalog) {
+    if (p.folder === UPLOADS) continue; // uploaded photos have no year folder
     let entry = byFolder.get(p.folder);
     if (!entry) {
       entry = { folder: p.folder, total: 0, photos: [] };
