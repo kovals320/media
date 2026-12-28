@@ -95,6 +95,16 @@ async function namedPeople(): Promise<Map<string, ImmichPerson>> {
   return byName;
 }
 
+/** Renames a person. Immich 4 uses PATCH; Immich 3 used PUT (tried if PATCH is refused). */
+async function renamePerson(id: string, name: string) {
+  try {
+    await call(`/api/people/${id}`, { method: "PATCH", body: { name } });
+  } catch (e) {
+    if (!/: (404|405) /.test(String(e instanceof Error ? e.message : e) + " ")) throw e;
+    await call(`/api/people/${id}`, { method: "PUT", body: { name } });
+  }
+}
+
 export const nameKey = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 /**
@@ -119,7 +129,7 @@ export async function applyName(assetId: string, faceId: string, rawName: string
       await call(`/api/people/${existing.id}/merge`, { method: "POST", body: { ids: [current.id] } });
       return `כל התמונות של הפנים האלה צורפו ל${name}.`;
     }
-    await call(`/api/people/${current.id}`, { method: "PUT", body: { name } });
+    await renamePerson(current.id, name);
     return `כל התמונות של הפנים האלה תויגו בשם ${name}.`;
   }
 
@@ -148,6 +158,6 @@ export async function applyPersonName(personId: string, rawName: string): Promis
     await call(`/api/people/${existing.id}/merge`, { method: "POST", body: { ids: [person.id] } });
     return `כל התמונות של הפנים האלה צורפו ל${name}.`;
   }
-  await call(`/api/people/${person.id}`, { method: "PUT", body: { name } });
+  await renamePerson(person.id, name);
   return `כל התמונות של הפנים האלה תויגו בשם ${name}.`;
 }
