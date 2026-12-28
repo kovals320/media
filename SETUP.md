@@ -385,3 +385,14 @@ Done in this order (v3 → v4 is a major version, read the migration guide first
 - Apps: Immich 4 removed `PUT /api/people/{id}`; both apps now rename with `PATCH` (PUT kept as a fallback).
 - Not done yet (optional in v4, required by v5): Postgres 14 → 19 (`ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade`).
   The current database image is `pgvector/pgvector:pg14`, not Immich's VectorChord image, so plan that migration carefully (dump + restore).
+
+## 21. Photos uploaded through Immich (web Upload / phone app)
+
+- Since Dec 28, 2026 the family app also shows photos uploaded through Immich itself (not in a year folder).
+  Found by storage path (`/upload/` or `/library/` in `originalPath`) with no library; each goes to the year it was taken
+  (`UPLOADS` in `src/lib/immich.ts`). Only photos (videos are on YouTube).
+- Deleting one in Immich: Immich deletes the file itself when the trash empties, so `hide-deleted.sh` is not needed for these.
+- Backup: these files live in Immich's storage, `/home/dor/immich-data/upload` (and `/home/dor/immich-data/library`
+  if the storage template is on), not in `Pictures`. Add to the backup:
+  `sudo rsync -rt /home/dor/immich-data/upload /home/dor/immich-data/library $B/immich-uploads/ 2>/dev/null`
+- Note: `libraryId` in metadata search is deprecated since Immich v3.2 (still works in v4.0.1); check before Immich v5.
