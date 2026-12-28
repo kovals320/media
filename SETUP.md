@@ -365,3 +365,23 @@ create unique index media_face_suggestions_pending_person_uniq
 - Anyone else opening photos.dorh.fyi stops at the Cloudflare sign-in page (team domain `billowing-hat-df70.cloudflareaccess.com`).
 - The Immich phone app can't pass Access from outside: at home use `http://192.168.1.253:2283` as the server address.
 - Done Dec 2, 2026; checked: both apps' health, images, downloads and face crops work; a stranger gets the Cloudflare sign-in.
+
+## 20. Immich v4 upgrade (Dec 28, 2026: v4.0.1)
+
+Done in this order (v3 → v4 is a major version, read the migration guide first: https://immich.app/blog/v4-migration):
+1. Database dump: `sudo docker exec -t immich_postgres pg_dumpall --clean --if-exists --username=<DB_USERNAME> | gzip > ~/immich-db-before-v4.sql.gz` (277 MB).
+2. `.env`: `IMMICH_VERSION=v4` (pinned, so a future v5 is never pulled by accident) and
+   `MACHINE_LEARNING_MODEL_REVISION=main` (keeps the old ML models, so face recognition, names and the animal-ml sidecar stay as they were).
+3. `docker-compose.override.yml` additions:
+   ```yaml
+     immich-server:
+       volumes:
+         - ./cache:/cache
+     postgres:
+       shm_size: 512mb
+   ```
+   The shm_size is required: with Docker's default 64 MB, v4's first start fails with Postgres error 53100 (`dsm_impl_posix`) and the server restarts in a loop.
+4. `sudo docker compose pull && sudo docker compose up -d`.
+- Apps: Immich 4 removed `PUT /api/people/{id}`; both apps now rename with `PATCH` (PUT kept as a fallback).
+- Not done yet (optional in v4, required by v5): Postgres 14 → 19 (`ghcr.io/immich-app/postgres:19-vectorchord1.5.0-upgrade`).
+  The current database image is `pgvector/pgvector:pg14`, not Immich's VectorChord image, so plan that migration carefully (dump + restore).
